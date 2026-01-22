@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+    <meta charset="UTF-8">
+    <title>NEON CORP - Főmenü</title>
+    <style>
+        body { margin: 0; overflow: hidden; background-color: #050510; font-family: 'Segoe UI', sans-serif; }
+        #canvas-container { width: 100vw; height: 100vh; display: block; }
+        
+        #warp-overlay {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: white; opacity: 0; pointer-events: none; z-index: 999;
+            transition: opacity 0.1s; 
+        }
+
+        .ui-overlay {
+            position: absolute; bottom: 40px; left: 50%; transform: translateX(-50%);
+            text-align: center; pointer-events: none; z-index: 10; transition: opacity 0.5s;
+        }
+        .scroll-icon {
+            width: 30px; height: 50px; border: 2px solid rgba(0, 255, 255, 0.5); border-radius: 20px;
+            margin: 0 auto 10px; position: relative;
+        }
+        .scroll-dot {
+            width: 6px; height: 6px; background: #00ffff; border-radius: 50%;
+            position: absolute; left: 50%; top: 10px; transform: translateX(-50%);
+            animation: scrollAnim 1.5s infinite; box-shadow: 0 0 10px #00ffff;
+        }
+        .ui-text { color: #00ffff; text-transform: uppercase; font-size: 12px; letter-spacing: 4px; }
+        @keyframes scrollAnim { 0% { top: 10px; opacity: 1; } 100% { top: 30px; opacity: 0; } }
+
+        #loading {
+            position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            color: #00ffff; font-family: monospace; font-size: 20px;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="loading">BETÖLTÉS...</div>
+    <div id="warp-overlay"></div>
+
+    <div class="ui-overlay">
+        <div class="scroll-icon"><div class="scroll-dot"></div></div>
+        <div class="ui-text">GÖRGESS A MENÜHÖZ</div>
+    </div>
+    
+    <div id="canvas-container"></div>
+
+    <script type="importmap">
+        { "imports": { "three": "https://unpkg.com/three@0.146.0/build/three.module.js", "three/addons/": "https://unpkg.com/three@0.146.0/examples/jsm/" } }
+    </script>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+        import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+        import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+
+        document.getElementById('loading').style.display = 'none';
+
+        const scene = new THREE.Scene();
+        scene.fog = new THREE.FogExp2(0x050510, 0.02); 
+        const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 400);
+        const cameraGroup = new THREE.Group();
+        camera.position.set(0, 0, 12);
+        cameraGroup.add(camera);
+        scene.add(cameraGroup);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.shadowMap.enabled = true; // Árnyékok engedélyezése
+        document.getElementById('canvas-container').appendChild(renderer.domElement);
+
+        const composer = new EffectComposer(renderer);
+        composer.addPass(new RenderPass(scene, camera));
+        composer.addPass(new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 1.5, 0.4, 0.85));
+
+        // --- FÉNYEK (KIDOLGOZOTTABB) ---
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.5); 
+        scene.add(ambientLight);
+        
+        // Fő fényforrás (Nap/Csillag)
+        const mainLight = new THREE.DirectionalLight(0xffffff, 2.5);
+        mainLight.position.set(5, 10, 10);
+        mainLight.castShadow = true;
+        cameraGroup.add(mainLight); // Követi a kamerát
+
+        // Hangulatfény
+        const rimLight = new THREE.PointLight(0x00ffff, 2, 10);
+        rimLight.position.set(-5, 0, -5);
+        cameraGroup.add(rimLight);
+
+        // --- RÉSZLETES ROBOT (GEOMETRIA ÉPÍTÉS) ---
+        const heroGroup = new THREE.Group();
+        
+        // Anyagok
+        const armorMat = new THREE.MeshStandardMaterial({ 
+            color: 0xcccccc, // Világos szürke/ezüst
+            roughness: 0.3, 
+            metalness: 0.8,
+            flatShading: false
+        });
+        const jointMat = new THREE.MeshStandardMaterial({ color: 0x333333, roughness: 0.7 }); // Sötét ízületek
+        const glowMat = new THREE.MeshBasicMaterial({ color: 0x00ffff });
+
+        // 1. TEST
+        const torso = new THREE.Mesh(new THREE.BoxGeometry(0.8, 1.0, 0.5), armorMat);
+        heroGroup.add(torso);
+
+        // Jetpack (Hátizsák)
+        const backpack = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.8, 0.3), armorMat);
+        backpack.position.z = -0.4;
+        heroGroup.add(backpack);
+
+        // Mellkas reaktor (világít)
+        const reactor = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.1, 16), glowMat);
+        reactor.rotation.x = Math.PI/2;
+        reactor.position.z = 0.26; reactor.position.y = 0.2;
+        heroGroup.add(reactor);
+
+        // 2. FEJ
+        const headGroup = new THREE.Group();
+        headGroup.position.y = 0.9;
+        const helmet = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.5, 0.55), armorMat);
+        const visor = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.15, 0.3), glowMat);
+        visor.position.set(0, 0.05, 0.15); // Szem magasság
+        headGroup.add(helmet); headGroup.add(visor);
+        heroGroup.add(headGroup);
+
+        // 3. VÉGTAG FÜGGVÉNY
+        function createArm(side) { // side: 1 (bal) vagy -1 (jobb)
+            const armGroup = new THREE.Group();
+            
+            // Váll (Gömb)
+            const shoulder = new THREE.Mesh(new THREE.SphereGeometry(0.25), armorMat);
+            armGroup.add(shoulder);
+
+            // Felkar
+            const upperArm = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.6), armorMat);
+            upperArm.position.y = -0.4;
+            shoulder.add(upperArm);
+
+            // Könyök (Gömb)
+            const elbow = new THREE.Mesh(new THREE.SphereGeometry(0.18), jointMat);
+            elbow.position.y = -0.4; // A felkar alján
+            upperArm.add(elbow);
+
+            // Alkar
+            const lowerArm = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.6, 0.25), armorMat);
+            lowerArm.position.y = -0.4;
+            elbow.add(lowerArm);
+
+            armGroup.position.set(side * 0.6, 0.4, 0);
+            return { group: armGroup, shoulder: shoulder, elbow: elbow };
+        }
+
+        function createLeg(side) {
+            const legGroup = new THREE.Group();
+            
+            // Comb
+            const thigh = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.18, 0.7), armorMat);
+            legGroup.add(thigh);
+
+            // Térd
+            const knee = new THREE.Mesh(new THREE.SphereGeometry(0.22), jointMat);
+            knee.position.y = -0.45;
+            thigh.add(knee);
+
+            // Lábszár (Páncélozott)
+            const shin = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.7, 0.35), armorMat);
+            shin.position.y = -0.5;
+            knee.add(shin);
+
+            legGroup.position.set(side * 0.3, -0.8, 0);
+            return { group: legGroup, thigh: thigh, knee: knee };
+        }
+
+        // Végtagok hozzáadása
+        const leftArm = createArm(-1);
+        const rightArm = createArm(1);
+        const leftLeg = createLeg(-1);
+        const rightLeg = createLeg(1);
+
+        heroGroup.add(leftArm.group); heroGroup.add(rightArm.group);
+        heroGroup.add(leftLeg.group); heroGroup.add(rightLeg.group);
+
+        // Alap póz beállítása
+        leftArm.shoulder.rotation.z = 0.5; leftArm.elbow.rotation.z = 0.5;
+        rightArm.shoulder.rotation.z = -0.5; rightArm.elbow.rotation.z = -0.5;
+        leftLeg.thigh.rotation.x = -0.2; leftLeg.knee.rotation.x = 0.5;
+        rightLeg.thigh.rotation.x = 0.2; rightLeg.knee.rotation.x = 0.2;
+
+        heroGroup.rotation.x = 0.5; // Zuhanó szög
+        heroGroup.position.set(0, -3, -4);
+        cameraGroup.add(heroGroup);
+
+
+        // --- MENÜ ---
+        function createHoloTexture(text, color) {
+            const canvas = document.createElement('canvas'); canvas.width = 1024; canvas.height = 256;
+            const ctx = canvas.getContext('2d');
+            ctx.shadowColor = color; ctx.shadowBlur = 40; ctx.strokeStyle = color; ctx.lineWidth = 15;
+            ctx.strokeRect(40, 40, 944, 176); 
+            ctx.fillStyle = "rgba(255,255,255,0.05)"; for(let i=0; i<256; i+=10) ctx.fillRect(40, i, 944, 2);
+            ctx.shadowBlur = 20; ctx.fillStyle = "white"; ctx.font = "bold 100px Arial"; ctx.textAlign = "center";
+            ctx.fillText(text.toUpperCase(), 512, 160);
+            return new THREE.CanvasTexture(canvas);
+        }
+
+        const menuItems = [
+            { t: "BEMUTATKOZÁS", y: 0, c: "#00ffff", url: "fooldal.html" },
+            { t: "SZOLGÁLTATÁSOK", y: -50, c: "#ff00ff", url: "szolgaltatasok.html" },
+            { t: "MUNKÁINK", y: -100, c: "#00ffff", url: "munkaink.html" },
+            { t: "KAPCSOLAT", y: -150, c: "#ffffff", url: "kapcsolat.html" }
+        ];
+
+        const menuMeshes = [];
+        menuItems.forEach(item => {
+            const mesh = new THREE.Mesh(
+                new THREE.PlaneGeometry(9, 2.25),
+                new THREE.MeshBasicMaterial({ map: createHoloTexture(item.t, item.c), transparent: true, opacity: 0.9, side: THREE.DoubleSide, blending: THREE.AdditiveBlending })
+            );
+            mesh.position.set((item.y % 100 === 0) ? 4 : -4, item.y, 0);
+            mesh.rotation.y = (item.y % 100 === 0) ? -0.3 : 0.3;
+            mesh.userData = { originalY: item.y, name: item.t, url: item.url };
+            scene.add(mesh); menuMeshes.push(mesh);
+        });
+
+        const starsGeo = new THREE.BufferGeometry();
+        const starsCount = 5000; const pos = new Float32Array(starsCount*3);
+        for(let i=0; i<starsCount*3; i+=3) { pos[i]=Math.cos(Math.random()*6)*40; pos[i+1]=(Math.random()-0.5)*800; pos[i+2]=Math.sin(Math.random()*6)*40; }
+        starsGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+        const starsMat = new THREE.PointsMaterial({ size: 0.2, color: 0x88ccff, transparent: true, opacity: 0.6 });
+        const starField = new THREE.Points(starsGeo, starsMat);
+        scene.add(starField);
+
+        // --- INPUT & LOGIC ---
+        let scrollTarget = 0; let scrollCurrent = 0; let isWarping = false; let warpSpeed = 0;
+        window.addEventListener('wheel', (e) => {
+            if(isWarping) return;
+            scrollTarget -= e.deltaY * 0.05;
+            if(scrollTarget > 0) scrollTarget = 0; if(scrollTarget < -180) scrollTarget = -180;
+        });
+        const mouse = new THREE.Vector2(); const raycaster = new THREE.Raycaster();
+        window.addEventListener('mousemove', (e) => { mouse.x = (e.clientX/window.innerWidth)*2-1; mouse.y = -(e.clientY/window.innerHeight)*2+1; });
+        
+        window.addEventListener('click', () => {
+            if(isWarping) return;
+            raycaster.setFromCamera(mouse, camera);
+            const intersects = raycaster.intersectObjects(menuMeshes);
+            if(intersects.length > 0) startWarpSequence(intersects[0].object.userData.name, intersects[0].object.userData.url);
+        });
+
+        function startWarpSequence(name, url) {
+            isWarping = true;
+            document.querySelector('.ui-overlay').style.opacity = 0;
+            menuMeshes.forEach(m => { if(m.userData.name !== name) m.visible = false; else { m.scale.set(1.5,1.5,1.5); m.material.color.set(0xffffff); } });
+            setTimeout(() => { window.location.href = url; }, 1500);
+        }
+
+        const clock = new THREE.Clock();
+        function animate() {
+            requestAnimationFrame(animate);
+            const time = clock.getElapsedTime();
+
+            if (isWarping) {
+                warpSpeed += 0.05;
+                cameraGroup.position.y -= warpSpeed * 5; 
+                starsMat.opacity = 1; starsMat.size = 0.5; bloomPass.strength += 0.2;
+                const overlay = document.getElementById('warp-overlay');
+                let op = parseFloat(overlay.style.opacity || 0);
+                if (op < 1) overlay.style.opacity = op + 0.04; 
+                
+                // Warp közben a karok hátrafeszülnek
+                leftArm.shoulder.rotation.x = -1.5; rightArm.shoulder.rotation.x = -1.5;
+
+            } else {
+                scrollCurrent += (scrollTarget - scrollCurrent) * 0.08;
+                cameraGroup.position.y = scrollCurrent;
+                menuMeshes.forEach(mesh => {
+                    mesh.position.y = mesh.userData.originalY + Math.sin(time*2 + mesh.position.x)*0.2;
+                    mesh.lookAt(camera.position.x, mesh.position.y, camera.position.z + 10);
+                });
+                raycaster.setFromCamera(mouse, camera);
+                const intersects = raycaster.intersectObjects(menuMeshes);
+                menuMeshes.forEach(m => { m.scale.setScalar(1); m.material.opacity = 0.7; });
+                if(intersects.length > 0) { intersects[0].object.scale.setScalar(1.15); intersects[0].object.material.opacity = 1; document.body.style.cursor='pointer'; } else { document.body.style.cursor='default'; }
+                
+                // Lebegő animáció a robotnak
+                heroGroup.rotation.x = 0.5 + (-mouse.y * 0.1);
+                heroGroup.rotation.z = -mouse.x * 0.2;
+                heroGroup.position.y = -3 + Math.sin(time * 1.5) * 0.1;
+                
+                // Végtagok finom mozgása
+                leftLeg.thigh.rotation.x = -0.2 + Math.sin(time)*0.1;
+                rightLeg.thigh.rotation.x = 0.2 + Math.cos(time)*0.1;
+            }
+            composer.render();
+        }
+        animate();
+        window.addEventListener('resize', () => { camera.aspect=window.innerWidth/window.innerHeight; camera.updateProjectionMatrix(); renderer.setSize(window.innerWidth, window.innerHeight); composer.setSize(window.innerWidth, window.innerHeight); });
+    </script>
+</body>
+</html>

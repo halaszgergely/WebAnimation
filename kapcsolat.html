@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+    <meta charset="UTF-8">
+    <title>Kapcsolat</title>
+    <style>
+        body { margin: 0; overflow: hidden; background: #050510; font-family: 'Courier New', monospace; }
+        
+        #arrival-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: white; z-index: 9999; pointer-events: none;
+            transition: opacity 1.5s ease-out;
+        }
+
+        .back-btn { 
+            position: absolute; top: 30px; left: 30px; z-index: 100;
+            color: #00ffff; border: 1px solid #00ffff; padding: 10px 20px; 
+            text-decoration: none; text-transform: uppercase; font-weight: bold; background: rgba(0,0,0,0.8);
+            opacity: 0; animation: fadeIn 1s forwards 1s; transition: 0.3s;
+        }
+        .back-btn:hover { background: #00ffff; color: black; box-shadow: 0 0 15px #00ffff; }
+
+        #hud-container { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); pointer-events: none; text-align: center; width: 100%; z-index: 10; }
+        #hud-title { color: #888; font-size: 18px; letter-spacing: 8px; margin-bottom: 20px; opacity: 0; transition: opacity 0.3s; }
+        #hud-text { color: #fff; font-size: 5vw; font-weight: bold; text-shadow: 0 0 20px currentColor; opacity: 0; text-transform: uppercase; }
+        .instruction { position: absolute; bottom: 30px; width: 100%; text-align: center; color: #444; font-size: 12px; letter-spacing: 2px; pointer-events: none; opacity: 0; animation: fadeIn 2s forwards 2s; }
+        @keyframes fadeIn { to { opacity: 1; } }
+    </style>
+</head>
+<body>
+    <div id="arrival-overlay"></div>
+    <a href="index.html" class="back-btn">← Vissza a Menübe</a>
+
+    <div id="hud-container">
+        <div id="hud-title">ADATFORRÁS AZONOSÍTÁSA...</div>
+        <div id="hud-text"></div>
+    </div>
+    <div class="instruction">VÁLASSZ EGY OBJEKTUMOT A DEKÓDOLÁSHOZ</div>
+
+    <script type="importmap"> { "imports": { "three": "https://unpkg.com/three@0.146.0/build/three.module.js", "three/addons/": "https://unpkg.com/three@0.146.0/examples/jsm/" } } </script>
+    <script type="module">
+        import * as THREE from 'three';
+        import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+        import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+        import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+
+        // 1. ÉRKEZÉS START
+        window.onload = () => { 
+            setTimeout(() => { document.getElementById('arrival-overlay').style.opacity = '0'; }, 100); 
+        };
+
+        const scene = new THREE.Scene(); scene.fog = new THREE.FogExp2(0x050510, 0.03);
+        const camera = new THREE.PerspectiveCamera(50, window.innerWidth/window.innerHeight, 0.1, 100); camera.position.z = 14;
+        const renderer = new THREE.WebGLRenderer({ antialias: true }); renderer.setSize(window.innerWidth, window.innerHeight); document.body.appendChild(renderer.domElement);
+
+        const contactData = [
+            { title: "TELEFON", value: "+36 30 555 9999", color: 0x00ffaa, shape: 'box', x: -5 },
+            { title: "E-MAIL", value: "HELLO@NEON.HU", color: 0x00ffff, shape: 'sphere', x: 0 },
+            { title: "IRODA", value: "BUDAPEST, VÁCI ÚT 1.", color: 0xff00ff, shape: 'cone', x: 5 }
+        ];
+
+        const objects = []; const group = new THREE.Group(); scene.add(group);
+        contactData.forEach((data) => {
+            let geo = data.shape === 'box' ? new THREE.BoxGeometry(2.5, 2.5, 2.5) : (data.shape === 'sphere' ? new THREE.IcosahedronGeometry(1.5, 1) : new THREE.ConeGeometry(1.5, 3, 4));
+            const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.2, metalness: 0.9, emissive: data.color, emissiveIntensity: 0.3, wireframe: true }));
+            mesh.position.set(data.x, 0, 0); mesh.add(new THREE.Mesh(new THREE.OctahedronGeometry(0.5), new THREE.MeshBasicMaterial({color: data.color})));
+            mesh.userData = data; group.add(mesh); objects.push(mesh);
+        });
+
+        scene.add(new THREE.AmbientLight(0x222222));
+        const pLight = new THREE.PointLight(0xffffff, 1, 20); pLight.position.set(0,2,8); scene.add(pLight);
+
+        const composer = new EffectComposer(renderer); composer.addPass(new RenderPass(scene, camera));
+        composer.addPass(new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 1.5, 0.4, 0.85));
+
+        const hudTitle = document.getElementById('hud-title'); const hudText = document.getElementById('hud-text');
+        let activeObj = null; let decodeInterval = null;
+
+        function startDecoding(targetText) {
+            let iteration = 0; const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789#%&@"; clearInterval(decodeInterval); hudText.style.opacity = 1;
+            decodeInterval = setInterval(() => {
+                hudText.innerText = targetText.split("").map((l, i) => i < iteration ? targetText[i] : chars[Math.floor(Math.random() * chars.length)]).join("");
+                if(iteration >= targetText.length) clearInterval(decodeInterval); iteration += 1/3;
+            }, 30);
+        }
+
+        const mouse = new THREE.Vector2(999, 999); const raycaster = new THREE.Raycaster();
+        window.addEventListener('mousemove', (e) => { mouse.x = (e.clientX/window.innerWidth)*2-1; mouse.y = -(e.clientY/window.innerHeight)*2+1; pLight.position.x = mouse.x*5; pLight.position.y = mouse.y*5; });
+
+        // ANIMÁCIÓ + FÉKEZÉS
+        let arriveSpeed = 1.0; 
+        
+        function animate() {
+            requestAnimationFrame(animate);
+            const time = Date.now() * 0.001;
+            
+            arriveSpeed *= 0.95; // Gyorsan lassul nullára
+            group.rotation.y += arriveSpeed; // Az egész rendszer forog érkezéskor
+
+            objects.forEach((obj, i) => {
+                if(obj !== activeObj) { obj.rotation.x += 0.005; obj.rotation.y += 0.008; obj.position.y = Math.sin(time + i) * 0.3; } 
+                else { obj.rotation.y += 0.05; obj.position.y = Math.sin(time * 5) * 0.1; }
+            });
+
+            raycaster.setFromCamera(mouse, camera); const intersects = raycaster.intersectObjects(objects);
+            if (intersects.length > 0) {
+                const hit = intersects[0].object;
+                if (activeObj !== hit) {
+                    activeObj = hit; hit.material.wireframe = false; hit.material.emissiveIntensity = 2; hit.scale.setScalar(1.2);
+                    hudTitle.style.opacity = 1; hudTitle.innerText = hit.userData.title + " // DEKÓDOLÁS";
+                    hudText.style.color = "#" + hit.userData.color.toString(16); hudText.style.textShadow = `0 0 30px #${hit.userData.color.toString(16)}`;
+                    startDecoding(hit.userData.value);
+                }
+            } else if (activeObj) {
+                activeObj.material.wireframe = true; activeObj.material.emissiveIntensity = 0.3; activeObj.scale.setScalar(1);
+                hudTitle.style.opacity = 0; hudText.style.opacity = 0; activeObj = null; clearInterval(decodeInterval);
+            }
+            composer.render();
+        }
+        animate();
+        window.addEventListener('resize', () => { camera.aspect=window.innerWidth/window.innerHeight; camera.updateProjectionMatrix(); renderer.setSize(window.innerWidth, window.innerHeight); composer.setSize(window.innerWidth, window.innerHeight); });
+    </script>
+</body>
+</html>

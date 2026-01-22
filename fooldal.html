@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+    <meta charset="UTF-8">
+    <title>NEON CORP - Rólunk</title>
+    <style>
+        body { margin: 0; overflow: hidden; background: #000; font-family: 'Segoe UI', sans-serif; }
+        
+        /* ÉRKEZÉSI FEHÉR MASZK */
+        #arrival-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: white; z-index: 9999; pointer-events: none;
+            transition: opacity 1.5s ease-out;
+        }
+
+        .back-btn { 
+            position: absolute; top: 40px; left: 40px; z-index: 100;
+            color: #00ffff; border: 1px solid #00ffff; padding: 12px 30px; 
+            text-decoration: none; text-transform: uppercase; font-weight: bold; letter-spacing: 2px;
+            background: rgba(0,0,0,0.6); backdrop-filter: blur(5px);
+            opacity: 0; animation: uiFadeIn 1s forwards 1.0s;
+            transition: 0.3s;
+        }
+        .back-btn:hover { background: #00ffff; color: black; box-shadow: 0 0 20px #00ffff; }
+
+        .content-container {
+            position: absolute; top: 50%; left: 10%; transform: translateY(-50%);
+            width: 40%; z-index: 10; pointer-events: none;
+        }
+
+        h1 { color: #fff; font-size: 60px; margin: 0 0 20px 0; font-weight: 800; letter-spacing: 5px; text-shadow: 2px 2px 0px #ff00ff; opacity: 0; animation: slideIn 1s forwards 0.5s; }
+        .line { width: 100px; height: 4px; background: #00ffff; margin-bottom: 30px; opacity: 0; animation: expand 1s forwards 1s; }
+        p { color: #ccc; font-size: 18px; line-height: 1.6; text-align: justify; background: rgba(0, 10, 20, 0.7); padding: 20px; border-left: 3px solid #ff00ff; backdrop-filter: blur(4px); opacity: 0; animation: fadeIn 1s forwards 1.2s; }
+
+        @keyframes slideIn { from { transform: translateX(-50px); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+        @keyframes expand { from { width: 0; opacity: 0; } to { width: 100px; opacity: 1; } }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+        @keyframes uiFadeIn { from { opacity: 0; } to { opacity: 1; } }
+    </style>
+</head>
+<body>
+    <div id="arrival-overlay"></div>
+    <a href="index.html" class="back-btn">← VISSZA A MENÜBE</a>
+
+    <div class="content-container">
+        <h1>NEON CORP</h1>
+        <div class="line"></div>
+        <p>
+            Üdvözöljük a digitális evolúció következő lépcsőfokán. A Neon Corp nem csupán egy fejlesztőiroda; mi építjük a jövő infrastruktúráját.<br><br>
+            A virtuális valóságtól a komplex webes rendszerekig, célunk az emberi kreativitás és a gépi precizitás tökéletes fúziója.
+        </p>
+    </div>
+
+    <script type="importmap"> { "imports": { "three": "https://unpkg.com/three@0.146.0/build/three.module.js", "three/addons/": "https://unpkg.com/three@0.146.0/examples/jsm/" } } </script>
+    <script type="module">
+        import * as THREE from 'three';
+        import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+        import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+        import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+
+        // 1. ÁTMENET START
+        window.onload = () => { 
+            setTimeout(() => { document.getElementById('arrival-overlay').style.opacity = '0'; }, 100); 
+        };
+
+        const scene = new THREE.Scene();
+        const camera = new THREE.PerspectiveCamera(45, window.innerWidth/window.innerHeight, 0.1, 100);
+        camera.position.set(5, 2, 12); camera.lookAt(2, 0, 0);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        document.body.appendChild(renderer.domElement);
+
+        // A MAG (THE CORE)
+        const coreGroup = new THREE.Group(); coreGroup.position.set(4, 0, 0); scene.add(coreGroup);
+        
+        const sphere1 = new THREE.Mesh(new THREE.IcosahedronGeometry(3.5, 2), new THREE.MeshBasicMaterial({ color: 0x00ffff, wireframe: true, transparent: true, opacity: 0.15 }));
+        coreGroup.add(sphere1);
+        
+        const sphere2 = new THREE.Mesh(new THREE.IcosahedronGeometry(2.5, 1), new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.1, metalness: 0.9, emissive: 0xff00ff, emissiveIntensity: 0.2, wireframe: true }));
+        coreGroup.add(sphere2);
+
+        // Részecskék (ezek fognak fékezni)
+        const pGeo = new THREE.BoxGeometry(0.1, 0.1, 0.1);
+        const pMat = new THREE.MeshBasicMaterial({ color: 0x00ffff });
+        const particles = new THREE.InstancedMesh(pGeo, pMat, 400);
+        const dummy = new THREE.Object3D();
+        for(let i=0; i<400; i++) {
+            const r = 4 + Math.random() * 4; const t = Math.random()*Math.PI*2; const p = Math.random()*Math.PI*2;
+            dummy.position.set(r*Math.sin(t)*Math.cos(p), r*Math.sin(t)*Math.sin(p), r*Math.cos(t));
+            dummy.rotation.set(Math.random(), Math.random(), Math.random()); dummy.updateMatrix(); particles.setMatrixAt(i, dummy.matrix);
+        }
+        coreGroup.add(particles);
+
+        const l1 = new THREE.PointLight(0x00ffff, 2, 20); l1.position.set(0, 5, 5); coreGroup.add(l1);
+        const l2 = new THREE.PointLight(0xff00ff, 2, 20); l2.position.set(0, -5, -5); coreGroup.add(l2);
+
+        const composer = new EffectComposer(renderer);
+        composer.addPass(new RenderPass(scene, camera));
+        composer.addPass(new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 1.5, 0.4, 0.85));
+
+        // ANIMÁCIÓ + FÉKEZÉS
+        let rotationSpeed = 0.8; // Nagy kezdősebesség
+
+        function animate() {
+            requestAnimationFrame(animate);
+            const time = Date.now() * 0.0005;
+
+            // Lassulás
+            rotationSpeed += (0.05 - rotationSpeed) * 0.02;
+
+            sphere1.rotation.y = time * 0.2;
+            sphere2.rotation.y = -time * 0.4;
+            
+            // A részecskék gyorsan forognak, majd lassulnak
+            particles.rotation.y += rotationSpeed; 
+            particles.rotation.z += rotationSpeed * 0.5;
+
+            coreGroup.position.y = Math.sin(time) * 0.2;
+            composer.render();
+        }
+        animate();
+        window.addEventListener('resize', () => { camera.aspect=window.innerWidth/window.innerHeight; camera.updateProjectionMatrix(); renderer.setSize(window.innerWidth, window.innerHeight); composer.setSize(window.innerWidth, window.innerHeight); });
+    </script>
+</body>
+</html>
